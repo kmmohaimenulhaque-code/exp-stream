@@ -1,0 +1,37 @@
+# Self-play datagen skeleton for Berkelium Chess.
+# Purpose: specialisation / fine-tune data with clean licensing (our own
+# generated positions). Bulk training data comes from published binpacks;
+# this 4-core box cannot feed a GPU by itself.
+# NOT runnable as-is: Stockfish upstream has no generate_training_data
+# command (that lives in trainer-side forks). Pick a route first:
+#   A) nodchip/Stockfish gensfen branch, or
+#   B) python-chess self-play driver around our fork writing binpack
+#      via nnue-pytorch tooling.
+# Decide in main chat before building either.
+
+engine:
+  binary: engine/src/stockfish  # Berkelium fork, full strength
+  threads: 1                    # per game; run N games in parallel
+  hash_mb: 64
+  eval_file: nn-6abd563d6cfa.nnue
+
+selfplay:
+  opening_book: scripts/books/8moves_v3.pgn
+  random_plies: 8          # diversify openings beyond the book
+  nodes_per_move: 5000     # label quality vs speed; tune after timing
+  adjudicate_resign_cp: 600
+  adjudicate_draw_cp: 10
+  max_plies: 400
+
+labelling:
+  score: search score (cp, side-to-move relative)
+  result: game result for lambda blending
+  skip_in_check: true
+  skip_capture_bestmove: true   # quiet positions train better
+  min_ply: 16
+
+output:
+  format: binpack
+  path: training/data/selfplay-YYYYMMDD.binpack
+  target_positions: 10000000  # placeholder; measure positions/hour first
+  manifest: record engine commit, net, book, nodes, date, licence (own data)

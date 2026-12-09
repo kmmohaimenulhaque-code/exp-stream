@@ -1,0 +1,33 @@
+{
+  "stage": "complete",
+  "gpus": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "elapsed_s": 25740.6,
+  "gate0": {
+    "base_size": 138360528,
+    "roundtrip_size": 138360528,
+    "base_sha256": "6abd563d6cfaffd0d648c21bfd0417a90984907ea824c45cf21da6d211a708df",
+    "roundtrip_sha256": "6abd563d6cfaffd0d648c21bfd0417a90984907ea824c45cf21da6d211a708df",
+    "byte_diff": 0,
+    "byte_diff_frac": 0.0,
+    "exact_match": true
+  },
+  "data": {
+    "source": "huggingface.co/datasets/official-stockfish/master-binpacks fishpack32+farseerT76 (ODbL-1.0)",
+    "bytes": 11720488406
+  },
+  "train_cmd": "/usr/bin/python3 train.py /kaggle/working/data/fishpack32.binpack /kaggle/working/data/farseerT76.binpack --gpus 0,1 --batch-size 65536 --epoch-size 67108864 --max-epochs 80 --max-time 00:07:00:00 --save-top-k 2 --num-workers 2 --validation-size 1048576 --network-save-period 4 --default-root-dir /kaggle/working/berkelium_nnue_run1/train --resume-from-model /kaggle/working/berkelium_nnue_run1/base.pt --features Full_Threats+PP_3Wide+K32H3^ --l1 1024 --l2 32 --l3 32 --seed 42 --lr 0.0001 --start-lambda 1.0 --end-lambda 0.7",
+  "train_returncode": 0,
+  "train_artifacts": [
+    "/kaggle/working/berkelium_nnue_run1/train/training_logs/version_0/checkpoints/epoch=23-step=49152.ckpt",
+    "/kaggle/working/berkelium_nnue_run1/train/training_logs/version_0/checkpoints/epoch=27-step=57344.ckpt",
+    "/kaggle/working/berkelium_nnue_run1/train/training_logs/version_0/checkpoints/last.ckpt"
+  ],
+  "final_net": {
+    "path": "/kaggle/working/berkelium_nnue_run1/berkelium-run1.nnue",
+    "bytes": 138360543,
+    "sha256": "bcb3963a7a7e61d7dcd36055e021d22b19cc2c0b94c2c2b98194b4eeff0a1d39"
+  }
+}

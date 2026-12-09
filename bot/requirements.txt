@@ -1,0 +1,2 @@
+python-chess>=1.10
+berserk>=0.14

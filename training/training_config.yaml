@@ -1,0 +1,56 @@
+# Berkelium NNUE training config skeleton (nnue-pytorch, Kaggle T4x2)
+# Scaled down from upstream defaults for Kaggle: batch 131072 and
+# epoch_size ~1.07B positions assume a big GPU + 800GB dataset.
+# Measure positions/sec in run 1, then resize epochs to fit a session.
+
+trainer:
+  repo: https://github.com/official-stockfish/nnue-pytorch.git
+  commit: 4582ecc6542b10e603db24b5c930abc2018e6271  # pin: must match engine arch
+  setup: ./setup_script.sh  # compiles C++ data loader; smoke test skips this
+
+engine:
+  fork_commit: feb944e2
+  base_net: nn-6abd563d6cfa.nnue
+  # Gate 0: round-trip base_net .nnue -> .pt -> .nnue and verify bench/evals
+  # match before using it as resume_from_model.
+
+model:
+  features: "Full_Threats+PP_3Wide+K32H3^"  # exact production config
+  l1: 1024
+  l2: 32
+  # l3 / layer stacks follow trainer defaults for this feature set;
+  # verify against engine nnue_architecture.h before training.
+
+data:
+  format: binpack
+  # Small subset only: Kaggle saved disk is ~20GB. Attach as Kaggle Dataset
+  # or stream; record source + licence (ODbL-1.0 for SF/Leela binpacks).
+  datasets:
+    - path: /kaggle/input/berkelium-nnue-data/train.binpack  # placeholder
+      source: TBD
+      licence: TBD
+      positions: TBD
+  validation_size: 1000000
+
+training:
+  gpus: "0,1"            # T4x2; use "0" on P100
+  batch_size: 32768      # start here, raise if VRAM allows
+  epoch_size: 67108864   # 64M positions/epoch placeholder; resize after timing
+  max_epochs: 20         # placeholder; bounded by 12h session + quota
+  num_workers: 2         # Kaggle gives 4 CPU cores; loader is CPU-hungry
+  lambda: 1.0            # train on evals; consider end_lambda 0.7 later
+  network_save_period: 2 # epochs between .nnue snapshots
+  resume_from_model: null  # set to round-tripped base .pt for fine-tune
+  resume_from_checkpoint: null  # set to HF checkpoint to resume a run
+  seed: 42
+
+checkpointing:
+  hf_repo: Mhaquehaque/berkelium-chess-nnue
+  hf_token_secret: HF_TOKEN  # Kaggle Secrets, never in notebook
+  upload_every_epochs: 2
+  upload: [checkpoint, nnue, config, data_manifest, log_tail]
+
+gate:
+  # No net ships without this. See TRAINING.md.
+  sprt: {elo0: 0, elo1: 5, alpha: 0.05, beta: 0.05, book: 8moves_v3.pgn}
+  opponent: shipped default net nn-6abd563d6cfa.nnue

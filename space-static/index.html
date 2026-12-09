@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Berkelium Chess (Stockfish derivative)</title>
+<style>
+:root{color-scheme:dark;--bg:#14161c;--panel:#1e212b;--text:#e8eaf2;--muted:#9aa3b8;--accent:#ee5f3a;--light:#ecd7b8;--dark:#b07a4f}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+.wrap{max-width:980px;margin:0 auto;padding:16px;display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
+h1{width:100%;text-align:center;margin:6px 0 0;font-size:clamp(22px,4vw,34px)}h1 span{color:var(--accent)}
+.boardcol{width:min(94vw,560px);display:flex;flex-direction:column;gap:8px}
+.strip{display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:10px;padding:7px 10px;min-height:42px}
+.strip .who{display:flex;align-items:center;gap:6px;font-weight:700;font-size:13.5px;white-space:nowrap}
+.strip .who img{width:24px;height:24px}
+.strip .track{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:thin;padding:2px 0;flex:1;min-width:0}
+.strip .mv{background:#14161c;border:1px solid #ffffff1a;border-radius:999px;padding:3px 9px;font-size:13.5px;font-variant-numeric:tabular-nums}
+.strip .mv b{color:var(--muted);font-weight:600;margin-right:4px}
+.strip .mv.latest{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.strip .mv.latest b{color:#ffd9cc}
+.strip .none{color:var(--muted);font-size:13px}
+#statusrow{display:flex;align-items:baseline;gap:10px;min-height:24px;padding:0 2px}
+#board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:100%;aspect-ratio:1/1;border-radius:10px;overflow:hidden;box-shadow:0 12px 40px #0009;touch-action:manipulation}
+.sq{aspect-ratio:1/1;min-width:0;min-height:0;overflow:hidden;cursor:pointer;position:relative;user-select:none;-webkit-user-select:none}
+.piece{position:absolute;inset:6%;width:88%;height:88%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 2px 2px #0006)}
+.sq.light{background:var(--light)}.sq.dark{background:var(--dark)}
+.sq .coord{position:absolute;z-index:2;left:3px;top:2px;pointer-events:none;font-size:10px;font-weight:700;opacity:.75}
+.sq.light .coord{color:var(--dark)}.sq.dark .coord{color:var(--light)}
+.sq.sel{box-shadow:inset 0 0 0 4px var(--accent)}
+.sq.last{box-shadow:inset 0 0 0 100px #ee5f3a55}
+.sq.hint::after{content:"";position:absolute;z-index:3;left:37%;top:37%;width:26%;height:26%;border-radius:50%;background:#14161c66}
+.sq.cap::after{content:"";position:absolute;z-index:3;inset:4%;border-radius:50%;border:5px solid #14161c66}
+.sq.check{box-shadow:inset 0 0 0 100px #e0313199}
+.panel{background:var(--panel);border-radius:12px;padding:16px;width:min(92vw,340px);display:flex;flex-direction:column;gap:12px}
+#status{font-weight:700;font-size:17px;min-height:24px}
+label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
+select,button{width:100%;padding:10px;border-radius:8px;border:1px solid #ffffff22;background:#262a38;color:var(--text);font-size:15px}
+button{cursor:pointer;font-weight:600}button:hover{border-color:var(--accent)}button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:8px}.row>*{flex:1}
+input[type=range]{width:100%;accent-color:var(--accent)}
+#eloVal{font-weight:800;color:var(--accent)}
+#promo{display:none;gap:8px}#promo button{padding:6px;background:#3a3f52}#promo img{width:44px;height:44px;display:block;margin:0 auto;pointer-events:none}
+h1 img{width:34px;height:34px;vertical-align:-6px}
+footer{width:100%;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.6;padding:4px 10px 18px}
+footer a{color:var(--accent)}
+#thinking{color:var(--accent);font-size:13px;min-height:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1><img src="pieces/bN.svg" alt=""> Berkelium <span>Chess</span></h1>
+<div class="boardcol">
+<div class="strip" id="stripTop"><span class="who"></span><div class="track"></div></div>
+<div id="board" aria-label="Chess board"></div>
+<div class="strip" id="stripBottom"><span class="who"></span><div class="track"></div></div>
+<div id="statusrow"><div id="status">Loading engine…</div><div id="thinking"></div></div>
+</div>
+<div class="panel">
+<div><label>Play as</label>
+<select id="side"><option value="w">White</option><option value="b">Black</option></select></div>
+<div><label>Difficulty: <span id="eloVal">2000</span></label>
+<input type="range" id="elo" min="1320" max="3200" step="10" value="2000">
+<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted)"><span>1320</span><span>3190</span><span>Full</span></div></div>
+<div id="promo"></div>
+<div class="row"><button id="new">New game</button><button id="undo">Undo</button><button id="resign">Resign</button></div>
+</div>
+<footer>
+Stockfish derivative · engine runs 100% in your browser (WASM, CPU only) · no server, no sign-up.<br>
+Berkelium Chess is a derivative of <a href="https://github.com/official-stockfish/Stockfish">Stockfish</a> (GPLv3),
+running via <a href="https://github.com/nmrugg/stockfish.js">stockfish.js</a> 19 Lite WASM (single-threaded, small NNUE net),
+board logic by <a href="https://github.com/jhlywa/chess.js">chess.js</a>.
+Full strength here means full strength of this lite browser build — a native Stockfish with the big net is stronger.
+Source for this Space is in its <a href="https://huggingface.co/spaces/Mhaquehaque/berkelium-chess/tree/main">repository</a>.
+</footer>
+</div>
+<script type="module">
+import { Chess } from './chess.js';
+const sprite=(color,type)=>'pieces/'+color+type.toUpperCase()+'.svg';
+const $=id=>document.getElementById(id);
+let game=new Chess(), player='w', selected=null, legal=[], gameOver=false, engineReady=false, thinking=false, pendingPromo=null;
+
+const engine=new Worker('engine/stockfish-19-lite-single.js');
+engine.onmessage=e=>{
+  const line=String(e.data);
+  if(line==='uciok'){engine.postMessage('isready');}
+  else if(line==='readyok'&&!engineReady){engineReady=true;newGame();}
+  else if(line.startsWith('bestmove')){
+    thinking=false;$('thinking').textContent='';
+    const uci=line.split(/\s+/)[1];
+    if(uci&&uci!=='(none)'&&!gameOver){
+      game.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]||undefined});
+    }
+    render();
+  }
+};
+engine.postMessage('uci');
+
+function difficulty(){
+  const v=+$('elo').value;
+  $('eloVal').textContent=v>3190?'Full Strength':v;
+  return v;
+}
+$('elo').oninput=difficulty;
+
+function applyDifficulty(){
+  const v=difficulty();
+  if(v>3190){engine.postMessage('setoption name UCI_LimitStrength value false');}
+  else{
+    engine.postMessage('setoption name UCI_LimitStrength value true');
+    engine.postMessage('setoption name UCI_Elo value '+v);
+  }
+}
+function engineMove(){
+  if(gameOver||!engineReady||game.isGameOver()){render();return;}
+  thinking=true;$('thinking').textContent='Berkelium is thinking…';
+  applyDifficulty();
+  engine.postMessage('position fen '+game.fen());
+  const v=+$('elo').value;
+  engine.postMessage('go movetime '+(v>3190?1500:700));
+}
+function statusText(){
+  if(!engineReady)return 'Loading engine…';
+  if(gameOver)return $('status').dataset.final||'Game over';
+  if(game.isCheckmate())return 'Checkmate — '+(game.turn()==='w'?'Black':'White')+' wins';
+  if(game.isStalemate())return 'Stalemate — draw';
+  if(game.isDraw())return 'Draw';
+  const turn=game.turn()===player?'Your move':'Berkelium to move';
+  return turn+(game.inCheck()?' · check!':'');
+}
+function renderStrip(el,color,name,san){
+  const colourName=color==='w'?'White':'Black';
+  el.querySelector('.who').innerHTML='<img src="'+sprite(color,'k')+'" alt="">'+name+' ('+colourName+')';
+  const track=el.querySelector('.track');
+  let html='';
+  for(let i=0;i<san.length;i++){
+    if((i%2===0?'w':'b')!==color)continue;
+    const num=Math.floor(i/2)+1;
+    const label=color==='w'?num+'.':num+'...';
+    html+='<span class="mv'+(i===san.length-1?' latest':'')+'"><b>'+label+'</b>'+san[i]+'</span>';
+  }
+  track.innerHTML=html||'<span class="none">No moves yet</span>';
+  track.scrollLeft=track.scrollWidth;
+}
+function render(){
+  const board=$('board');board.innerHTML='';
+  const pos=game.board();
+  const hist=game.history({verbose:true});
+  const last=hist[hist.length-1];
+  let kingSq=null;
+  if(game.inCheck()){for(const row of pos)for(const c of row)if(c&&c.type==='k'&&c.color===game.turn())kingSq=c.square;}
+  const ranks=player==='w'?[0,1,2,3,4,5,6,7]:[7,6,5,4,3,2,1,0];
+  const files=player==='w'?[0,1,2,3,4,5,6,7]:[7,6,5,4,3,2,1,0];
+  for(const r of ranks)for(const f of files){
+    const cell=pos[r][f];
+    const sq='abcdefgh'[f]+(8-r);
+    const d=document.createElement('div');
+    d.className='sq '+(((r+f)%2===0)?'light':'dark');
+    if(sq===selected)d.classList.add('sel');
+    if(last&&(sq===last.from||sq===last.to))d.classList.add('last');
+    if(sq===kingSq)d.classList.add('check');
+    const hint=legal.find(m=>m.to===sq);
+    if(hint)d.classList.add(hint.captured?'cap':'hint');
+    if(f===files[0]){const c=document.createElement('span');c.className='coord';c.textContent=8-r;d.appendChild(c);}
+    if(cell){const img=document.createElement('img');img.className='piece';img.src=sprite(cell.color,cell.type);img.alt=cell.color+cell.type;img.draggable=false;d.appendChild(img);}
+    d.onclick=()=>tap(sq);
+    board.appendChild(d);
+  }
+  $('status').textContent=statusText();
+  const san=game.history();
+  renderStrip($('stripTop'),player==='w'?'b':'w','Berkelium',san);
+  renderStrip($('stripBottom'),player,'You',san);
+  $('undo').disabled=thinking||san.length===0;
+}
+function tap(sq){
+  if(!engineReady||gameOver||thinking||game.turn()!==player||game.isGameOver())return;
+  if(selected){
+    const cand=legal.filter(m=>m.to===sq);
+    if(cand.length){
+      if(cand[0].promotion){showPromo(selected,sq);return;}
+      doPlayerMove(selected,sq);return;
+    }
+  }
+  const moves=game.moves({square:sq,verbose:true});
+  if(moves.length&&game.get(sq)?.color===player){selected=sq;legal=moves;}
+  else{selected=null;legal=[];}
+  render();
+}
+function showPromo(from,to){
+  pendingPromo={from,to};
+  const p=$('promo');p.innerHTML='';p.style.display='flex';
+  for(const t of ['q','r','b','n']){
+    const b=document.createElement('button');
+    const img=document.createElement('img');img.src=sprite(player,t);img.alt=t;b.appendChild(img);
+    b.onclick=()=>{p.style.display='none';doPlayerMove(from,to,t);};
+    p.appendChild(b);
+  }
+}
+function doPlayerMove(from,to,promotion){
+  selected=null;legal=[];
+  game.move({from,to,promotion});
+  render();
+  if(!game.isGameOver())setTimeout(engineMove,60);
+}
+function newGame(){
+  game=new Chess();player=$('side').value;selected=null;legal=[];gameOver=false;thinking=false;
+  $('promo').style.display='none';$('thinking').textContent='';
+  if(engineReady)engine.postMessage('ucinewgame');
+  render();
+  if(player==='b')setTimeout(engineMove,60);
+}
+$('new').onclick=newGame;
+$('side').onchange=newGame;
+$('undo').onclick=()=>{
+  if(thinking)return;
+  game.undo();
+  if(game.turn()!==player&&game.history().length)game.undo();
+  gameOver=false;selected=null;legal=[];render();
+};
+$('resign').onclick=()=>{
+  if(gameOver)return;
+  gameOver=true;
+  $('status').dataset.final='You resigned — Berkelium wins';
+  render();
+};
+difficulty();render();
+</script>
+</body>
+</html>
