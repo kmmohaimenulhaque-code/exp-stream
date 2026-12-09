@@ -60,7 +60,8 @@ make -C engine/src -j4 profile-build ARCH=x86-64-avx2   # or x86-64-avx512icl
 NNUE fine-tuning runs on Kaggle GPU (nnue-pytorch); see `training/`.
 Run 1 (7.15 h, 2x T4) produced
 [berkelium-run1.nnue](https://huggingface.co/Mhaquehaque/berkelium-chess-nnue),
-but SPRT showed it ~41 Elo **weaker** than the shipped net, so it is not used
+but SPRT showed it ~45 Elo **weaker** than the shipped net (535 games,
+9 wins / 76 losses / 450 draws), so it is not used
 in the engine. Nets only ship if they pass SPRT (elo0=0, elo1=5).
 
 ## License
